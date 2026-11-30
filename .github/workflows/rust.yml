@@ -5,14 +5,6 @@ name: rust
 on:
   workflow_call:
     inputs:
-      wasm:
-        description: Construire aussi la cible wasm32-unknown-unknown et passer wasm-bindgen.
-        type: boolean
-        default: false
-      wasm-package:
-        description: Paquet cargo qui produit le .wasm (si wasm est vrai).
-        type: string
-        default: ""
       determinism:
         description: Commande du test de déterminisme (vide = pas de test).
         type: string
@@ -57,32 +49,3 @@ jobs:
           COMMAND: ${{ inputs.determinism }}
         run: bash -euo pipefail -c "$COMMAND"
 
-  wasm:
-    name: cible wasm32
-    if: inputs.wasm
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Chaîne Rust (rust-toolchain.toml)
-        run: rustup toolchain install && rustup target add wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Version de wasm-bindgen du Cargo.lock
-        id: wb
-        run: echo "version=$(cargo metadata --format-version 1 --locked | jq -r '.packages[] | select(.name == "wasm-bindgen") | .version')" >> "$GITHUB_OUTPUT"
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
-        with:
-          tool: wasm-bindgen@${{ steps.wb.outputs.version }}
-      - name: Clippy (wasm32)
-        run: cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
-      - name: Construction
-        env:
-          PACKAGE: ${{ inputs.wasm-package }}
-        run: |
-          cargo build --locked --release --target wasm32-unknown-unknown -p "$PACKAGE"
-          wasm-bindgen --target web --no-typescript --remove-name-section --out-dir dist \
-            "target/wasm32-unknown-unknown/release/${PACKAGE//-/_}.wasm"
-          ls -l dist
