@@ -48,12 +48,14 @@ jobs:
           NOM: ${{ inputs.nom }}
           TAG: ${{ github.ref_name }}
         run: |
-          dossier="$NOM-$TAG-linux-x86_64"
-          mkdir "$dossier"
-          cp "target/release/$BIN" LICENSE README.md "$dossier/"
-          tar --sort=name --owner=0 --group=0 --numeric-owner -czf "$dossier.tar.gz" "$dossier"
-          sha256sum "$dossier.tar.gz" > "$dossier.tar.gz.sha256"
-          echo "fichier=$dossier.tar.gz" >> "$GITHUB_OUTPUT"
+          # Dossier sans version : une nouvelle version se décompresse par-dessus
+          # l'ancienne et garde ce que le jeu y a écrit (cache/ à côté de l'exécutable).
+          fichier="$NOM-$TAG-linux-x86_64.tar.gz"
+          mkdir "$NOM"
+          cp "target/release/$BIN" LICENSE README.md "$NOM/"
+          tar --sort=name --owner=0 --group=0 --numeric-owner -czf "$fichier" "$NOM"
+          sha256sum "$fichier" > "$fichier.sha256"
+          echo "fichier=$fichier" >> "$GITHUB_OUTPUT"
       - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
         with:
           tool: cosign@3.1.4
