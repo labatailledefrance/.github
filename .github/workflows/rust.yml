@@ -9,6 +9,10 @@ on:
         description: Commande du test de déterminisme (vide = pas de test).
         type: string
         default: ""
+      paquets:
+        description: Paquets Ubuntu à installer avant la compilation (en-têtes de bibliothèques système, séparés par des espaces ; vide = aucun).
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -29,6 +33,20 @@ jobs:
           persist-credentials: false
       - name: Chaîne Rust (rust-toolchain.toml)
         run: rustup toolchain install && rustup show active-toolchain
+      - name: Paquets système
+        if: inputs.paquets != ''
+        env:
+          PAQUETS: ${{ inputs.paquets }}
+        run: |
+          # Noms de paquets Debian seulement : pas d'option ni de caractère du shell.
+          if ! [[ "$PAQUETS" =~ ^[a-z0-9][a-z0-9.+-]*(\ [a-z0-9][a-z0-9.+-]*)*$ ]]; then
+            echo "::error::paquets invalides : $PAQUETS"
+            exit 1
+          fi
+          sudo apt-get update -q
+          # Noms séparés par des espaces : découpage voulu.
+          # shellcheck disable=SC2086
+          sudo apt-get install -y -q --no-install-recommends $PAQUETS
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
         with:

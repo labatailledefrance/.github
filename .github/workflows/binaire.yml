@@ -20,6 +20,10 @@ on:
         description: Nom de l'archive publiée (sans la version ni l'extension).
         type: string
         required: true
+      paquets:
+        description: Paquets Ubuntu à installer avant la compilation (en-têtes de bibliothèques système, séparés par des espaces ; vide = aucun).
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -36,6 +40,20 @@ jobs:
           persist-credentials: false
       - name: Chaîne Rust (rust-toolchain.toml)
         run: rustup toolchain install && rustup show active-toolchain
+      - name: Paquets système
+        if: inputs.paquets != ''
+        env:
+          PAQUETS: ${{ inputs.paquets }}
+        run: |
+          # Noms de paquets Debian seulement : pas d'option ni de caractère du shell.
+          if ! [[ "$PAQUETS" =~ ^[a-z0-9][a-z0-9.+-]*(\ [a-z0-9][a-z0-9.+-]*)*$ ]]; then
+            echo "::error::paquets invalides : $PAQUETS"
+            exit 1
+          fi
+          sudo apt-get update -q
+          # Noms séparés par des espaces : découpage voulu.
+          # shellcheck disable=SC2086
+          sudo apt-get install -y -q --no-install-recommends $PAQUETS
       - name: Construction
         env:
           PACKAGE: ${{ inputs.package }}
