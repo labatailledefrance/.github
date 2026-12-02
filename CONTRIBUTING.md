@@ -35,9 +35,31 @@ La branche `main` n'accepte que des **commits signés** (GPG, SSH ou S/MIME) et 
 - **Dépendances** : versions exactes (`=x.y.z`), publiées depuis au moins deux semaines, sous une licence compatible AGPL (vérifié par `cargo deny`).
 - **Déterminisme** : la simulation donne le même résultat quel que soit le nombre de threads ; un calcul en tâche de fond rend son résultat à un tick fixé à son lancement.
 
+## Serveur : plugins et phases
+
+Le serveur (`beta1-server`) est une application Bevy découpée en **un plugin par domaine** (tiles, zombies, unités, combat, logistique…). Règles vérifiées en revue :
+
+- Un plugin **possède** ses composants, ses systèmes et ses messages : il lit les composants des autres, il **n'écrit que les siens**.
+- Les plugins ne s'appellent pas : ils échangent des **messages** (`combat` émet `ZombieAbattu`, un autre plugin le consomme).
+- Chaque système se range dans une **phase** du tick ; l'ordre des phases est déclaré à un seul endroit, `src/app.rs`.
+- La **détection d'ambiguïté** est en erreur : deux systèmes qui touchent la même donnée sans ordre déclaré empêchent le démarrage. Déclarez l'ordre, ne la désactivez pas.
+- Chaque plugin se teste seul, dans une `App` minimale avec un petit catalogue de test.
+
+## Données du jeu : TOML dans des mods
+
+Ce qui **décrit** le jeu (unités, armes, munitions, ressources, constructions, lieux, scénario, paramètres des zombies) est en **données** ; ce qui le **fait tourner** est en Rust. Une valeur de jeu n'a rien à faire dans le code.
+
+- Un fichier **TOML par objet**, référencé par identifiant, dans un mod ; le contenu officiel est le mod `base` (`beta1-server/mods/base/`). Les textes affichés sont des clés de traduction Fluent.
+- **Validation stricte** au démarrage : champs inconnus refusés, références et bornes vérifiées. Vérifiez avec `beta1-server --check` (lancé aussi par la CI) ; le JSON Schema du dépôt doit rester à jour.
+- Le catalogue compilé entre dans le hash d'état : changer une donnée, c'est redémarrer le monde.
+
+## Mods
+
+Un mod est un **dossier autonome** : `mod.toml` (identifiant, version, dépendances), ses fichiers TOML, ses textes et ses assets (`assets.toml`). Il ne contient **que des données** : aucun code de mod n'est chargé à l'exécution. Pour changer un comportement, **forkez** le serveur (sous AGPL, votre fork doit publier son code à ses joueurs). Les mods ne sont pas isolés : un opérateur ne charge que des mods auxquels il fait confiance. La partie officielle ne charge que `base`.
+
 ## Assets
 
-Aucun asset tiers (modèle, texture, son, police) n'est versionné. Pour en ajouter un, inscrivez-le au manifeste de `beta1-assets` (URL, empreinte, licence, auteur). Licences acceptées : CC0-1.0, CC-BY-3.0, CC-BY-4.0, CC-BY-NC-4.0, OFL-1.1. Pas de modèles 3D générés par IA.
+Aucun asset tiers (modèle, texture, son, police) n'est versionné. Pour en ajouter un, inscrivez-le au manifeste de `beta1-assets` (URL, empreinte, licence, auteur). Licences acceptées pour le mod `base` : CC0-1.0, CC-BY-3.0, CC-BY-4.0, CC-BY-NC-4.0, OFL-1.1 ; ODbL pour les monuments modélisés d'après OpenStreetMap ; tout autre modèle seulement avec l'autorisation de son auteur (`LicenseRef-autorisation-auteur`). Les autres mods déclarent leurs licences. Pas de modèles 3D générés par IA.
 
 ## Sécurité
 

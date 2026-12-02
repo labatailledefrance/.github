@@ -12,5 +12,10 @@ Site : https://labatailledefrance.fr
 | `beta1-datachain` | Chaîne de données : sources IGN et INSEE vers tiles, graphe routier, carte et lieux ; météo de Météo-France |
 | `beta1-assets` | Manifeste des assets tiers, téléchargement et conversion (Blender) |
 | `beta1-helm` | Chart `game` : serveur, Jobs de données (tiles, assets), météo, serveur de données |
+| `documentation` | Conception du jeu : vision, unités, systèmes, problèmes ouverts et décisions |
+| `prototypes` | Prototypes techniques jetables, qui ont fixé l'architecture |
+| `website` | Site du jeu, labatailledefrance.fr |
+| `.github` | CONTRIBUTING, SECURITY, workflows réutilisables de l'organisation |
+| `agent` | Instructions de Claude Code pour le projet |
 
-Le code est sous licence AGPL-3.0-or-later. Pour contribuer : [CONTRIBUTING.md](https://github.com/labatailledefrance/.github/blob/main/CONTRIBUTING.md).
+Le code est sous licence AGPL-3.0-or-later, la documentation sous CC-BY-SA-4.0. Pour contribuer : [CONTRIBUTING.md](https://github.com/labatailledefrance/.github/blob/main/CONTRIBUTING.md).
