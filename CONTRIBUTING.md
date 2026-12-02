@@ -37,7 +37,7 @@ La branche `main` n'accepte que des **commits signés** (GPG, SSH ou S/MIME) et 
 
 ## Assets
 
-Aucun asset tiers (modèle, texture, son, police) n'est versionné. Pour en ajouter un, inscrivez-le au manifeste de `beta1-assets` (URL, empreinte, licence, auteur). Licences acceptées : CC0-1.0, CC-BY-3.0, CC-BY-4.0, OFL-1.1. Pas de modèles 3D générés par IA.
+Aucun asset tiers (modèle, texture, son, police) n'est versionné. Pour en ajouter un, inscrivez-le au manifeste de `beta1-assets` (URL, empreinte, licence, auteur). Licences acceptées : CC0-1.0, CC-BY-3.0, CC-BY-4.0, CC-BY-NC-4.0, OFL-1.1. Pas de modèles 3D générés par IA.
 
 ## Sécurité
 
