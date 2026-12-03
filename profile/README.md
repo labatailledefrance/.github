@@ -12,6 +12,7 @@ Site : https://labatailledefrance.fr
 | `beta1-datachain` | Chaîne de données : sources IGN et INSEE vers tiles, graphe routier, carte et lieux ; météo de Météo-France |
 | `beta1-assets` | Manifeste des assets tiers, téléchargement et conversion (Blender) |
 | `beta1-helm` | Chart `game` : serveur, Jobs de données (tiles, assets), météo, serveur de données |
+| `beta1-editor` | Éditeur de scénario : pose les objets du catalogue sur le relief et écrit le TOML du scénario d'un mod |
 | `documentation` | Conception du jeu : vision, unités, systèmes, problèmes ouverts et décisions |
 | `prototypes` | Prototypes techniques jetables, qui ont fixé l'architecture |
 | `website` | Site du jeu, labatailledefrance.fr |
