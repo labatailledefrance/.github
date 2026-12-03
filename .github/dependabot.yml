@@ -3,3 +3,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    groups:
+      # init et analyze doivent avoir la même version.
+      codeql-action:
+        patterns: ["github/codeql-action*"]
