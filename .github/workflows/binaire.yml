@@ -74,7 +74,7 @@ jobs:
           tar --sort=name --owner=0 --group=0 --numeric-owner -czf "$fichier" "$NOM"
           sha256sum "$fichier" > "$fichier.sha256"
           echo "fichier=$fichier" >> "$GITHUB_OUTPUT"
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cosign@3.1.4
       - name: Signature (cosign sans clé)
