@@ -34,6 +34,7 @@ La branche `main` n'accepte que des **commits signés** (GPG, SSH ou S/MIME) et 
 - **Pas de code `unsafe`** : les crates le refusent (`unsafe_code = "forbid"`). Une exception se justifie dans la PR et dans le code.
 - **Dépendances** : versions exactes (`=x.y.z`), dernière version publiée, sous une licence compatible AGPL (vérifié par `cargo deny`).
 - **Déterminisme** : la simulation donne le même résultat quel que soit le nombre de threads ; un calcul en tâche de fond rend son résultat à un tick fixé à son lancement.
+- **Systèmes** : le serveur tourne sous Linux ; le client et l'éditeur de scénario aussi sous Windows et macOS, où la CI passe clippy. Le code propre à un système passe par `cfg!(target_os = …)` (compilé partout, donc vérifié partout) plutôt que `#[cfg(…)]` quand c'est possible ; les chemins par `Path`, jamais en dur.
 
 ## Serveur : plugins et phases
 

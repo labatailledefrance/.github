@@ -1,5 +1,7 @@
 # Contrôles Rust communs : format, lints, tests, licences et vulnérabilités des
-# dépendances. Appelé par la CI de chaque dépôt Rust (épinglé par SHA).
+# dépendances, sous Linux ; lints aussi sous Windows et macOS pour le code
+# distribué sur ces systèmes (`plateformes`). Appelé par la CI de chaque dépôt
+# Rust (épinglé par SHA).
 name: rust
 
 on:
@@ -13,6 +15,10 @@ on:
         description: Paquets Ubuntu à installer avant la compilation (en-têtes de bibliothèques système, séparés par des espaces ; vide = aucun).
         type: string
         default: ""
+      plateformes:
+        description: Lints (clippy) aussi sous Windows x86_64 et macOS Apple Silicon, où le binaire est distribué (workflow binaire).
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -67,3 +73,29 @@ jobs:
           COMMAND: ${{ inputs.determinism }}
         run: bash -euo pipefail -c "$COMMAND"
 
+  plateformes:
+    name: lints (${{ matrix.runner }})
+    if: inputs.plateformes
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2025, macos-15]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fins de ligne inchangées (Windows)
+        if: runner.os == 'Windows'
+        # Comme le workflow binaire : sources extraites telles quelles, sans CRLF.
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Chaîne Rust (rust-toolchain.toml)
+        run: rustup toolchain install && rustup show active-toolchain
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
