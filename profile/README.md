@@ -4,6 +4,8 @@ Jeu vidéo open source de reconquête de la France face aux zombies, en 2030 : m
 
 Site : https://labatailledefrance.fr
 
+Discord : https://discord.gg/Zv2uUnNeEB
+
 | Dépôt | Rôle |
 |---|---|
 | `beta1-common` | Code partagé : géographie, formats des tiles, du graphe routier et de la carte, catalogue, protocole |
