@@ -1,0 +1,141 @@
+# Résultat d'une CI dans le salon #github-actions du Discord du projet, par un webhook :
+# dépôt, branche ou tag, déclencheur, commit, heure de début et durée, jobs en échec.
+# Dernier job de la CI de chaque dépôt, qui attend tous les autres :
+#
+#   discord:
+#     if: ${{ !cancelled() }}
+#     needs: [rust, securite, codeql, dco]   # tous les autres jobs
+#     uses: labatailledefrance/.github/.github/workflows/discord.yml@<sha> # <tag>
+#     with:
+#       resultats: ${{ toJSON(needs) }}
+#     secrets:
+#       webhook: ${{ secrets.DISCORD_WEBHOOK }}
+#     permissions:
+#       actions: read
+#
+# Sans secret (PR d'un fork, Dependabot), rien n'est envoyé. Une CI annulée (concurrency)
+# n'envoie rien. Un envoi raté laisse un avertissement sans faire échouer la CI.
+name: discord
+
+on:
+  workflow_call:
+    inputs:
+      resultats:
+        description: toJSON(needs) du workflow appelant
+        type: string
+        required: true
+    secrets:
+      webhook:
+        description: URL du webhook Discord (secret d'organisation DISCORD_WEBHOOK)
+        required: false
+
+permissions: {}
+
+jobs:
+  discord:
+    name: résultat sur Discord
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+    steps:
+      - name: message
+        shell: bash
+        env:
+          WEBHOOK: ${{ secrets.webhook }}
+          RESULTATS: ${{ inputs.resultats }}
+          GH_TOKEN: ${{ github.token }}
+          SERVEUR: ${{ github.server_url }}
+          DEPOT: ${{ github.repository }}
+          WORKFLOW: ${{ github.workflow }}
+          RUN_ID: ${{ github.run_id }}
+          TENTATIVE: ${{ github.run_attempt }}
+          EVENEMENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_NUMERO: ${{ github.event.pull_request.number }}
+          PR_TITRE: ${{ github.event.pull_request.title }}
+          MESSAGE_COMMIT: ${{ github.event.head_commit.message }}
+          ACTEUR: ${{ github.triggering_actor }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "::notice::secret DISCORD_WEBHOOK absent (PR d'un fork, Dependabot) : rien à envoyer"
+            exit 0
+          fi
+
+          # État : échec si un job a échoué, annulé si un job l'a été ; les jobs sautés ne comptent pas.
+          liste() { jq -r --arg r "$1" '[to_entries[] | select(.value.result == $r) | "`\(.key)`"] | join(", ")' <<<"$RESULTATS"; }
+          echecs=$(liste failure)
+          annules=$(liste cancelled)
+          if [ -n "$echecs" ]; then
+            etat="❌ Échec"; couleur=$((16#cf222e))
+          elif [ -n "$annules" ]; then
+            etat="⚪ Annulé"; couleur=$((16#6e7681))
+          else
+            etat="✅ Réussite"; couleur=$((16#2ea043))
+          fi
+
+          libelle=Branche
+          titre=""
+          case "$EVENEMENT" in
+            pull_request)
+              branche=$HEAD_REF
+              declencheur="PR [#$PR_NUMERO]($SERVEUR/$DEPOT/pull/$PR_NUMERO)"
+              titre=$PR_TITRE
+              ;;
+            push)
+              branche=$REF_NAME
+              declencheur=push
+              titre=${MESSAGE_COMMIT%%$'\n'*}
+              if [ "$REF_TYPE" = tag ]; then libelle=Tag; fi
+              ;;
+            schedule) branche=$REF_NAME; declencheur=planifié ;;
+            workflow_dispatch) branche=$REF_NAME; declencheur="lancé à la main" ;;
+            *) branche=$REF_NAME; declencheur=$EVENEMENT ;;
+          esac
+          branche=${branche//\`/}
+
+          commit="[\`${SHA:0:7}\`]($SERVEUR/$DEPOT/commit/$SHA)"
+          if [ -n "$titre" ]; then commit="$commit ${titre:0:200}"; fi
+
+          # Heure de début en balise Discord : chacun la lit dans son fuseau horaire.
+          fin=$(date -u +%s)
+          debut=$(gh api "repos/$DEPOT/actions/runs/$RUN_ID/attempts/$TENTATIVE" --jq .run_started_at 2>/dev/null) || debut=""
+          if [ -n "$debut" ] && d=$(date -u -d "$debut" +%s 2>/dev/null); then
+            heure="<t:$d:f>, durée $(((fin - d) / 60)) min $(((fin - d) % 60)) s"
+          else
+            heure="<t:$fin:f>"
+          fi
+
+          jq -n \
+            --arg titre "$etat · ${DEPOT#*/}" \
+            --arg url "$SERVEUR/$DEPOT/actions/runs/$RUN_ID/attempts/$TENTATIVE" \
+            --argjson couleur "$couleur" \
+            --arg depot "[$DEPOT]($SERVEUR/$DEPOT)" \
+            --arg libelle "$libelle" \
+            --arg branche "[\`$branche\`]($SERVEUR/$DEPOT/tree/$branche)" \
+            --arg declencheur "$declencheur" \
+            --arg commit "$commit" \
+            --arg heure "$heure" \
+            --arg echecs "$echecs" \
+            --arg annules "$annules" \
+            --arg pied "$WORKFLOW · tentative $TENTATIVE · par $ACTEUR" \
+            --arg horodatage "$(date -u -d "@$fin" +%Y-%m-%dT%H:%M:%SZ)" \
+            '{allowed_mentions: {parse: []}, embeds: [{
+               title: $titre, url: $url, color: $couleur, timestamp: $horodatage, footer: {text: $pied},
+               fields: ([
+                 {name: "Dépôt", value: $depot, inline: true},
+                 {name: $libelle, value: $branche, inline: true},
+                 {name: "Déclencheur", value: $declencheur, inline: true},
+                 {name: "Commit", value: $commit},
+                 {name: "Début", value: $heure}
+               ]
+               + (if $echecs == "" then [] else [{name: "Jobs en échec", value: $echecs}] end)
+               + (if $annules == "" then [] else [{name: "Jobs annulés", value: $annules}] end))
+             }]}' > "$RUNNER_TEMP/discord.json"
+
+          if ! curl -sS --fail-with-body --retry 3 -H "Content-Type: application/json" \
+              --data "@$RUNNER_TEMP/discord.json" -o "$RUNNER_TEMP/reponse.txt" "$WEBHOOK"; then
+            echo "::warning::envoi au webhook Discord raté : $(head -c 300 "$RUNNER_TEMP/reponse.txt")"
+          fi
