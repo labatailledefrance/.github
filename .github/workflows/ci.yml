@@ -27,3 +27,15 @@ jobs:
       contents: read
       actions: read
       security-events: write
+
+  # Résultat de la CI dans le salon #github-actions du Discord.
+  discord:
+    if: ${{ !cancelled() }}
+    needs: [securite, dco, codeql]
+    uses: $/.github/workflows/discord.yml
+    with:
+      resultats: ${{ toJSON(needs) }}
+    secrets:
+      webhook: ${{ secrets.DISCORD_WEBHOOK }}
+    permissions:
+      actions: read
