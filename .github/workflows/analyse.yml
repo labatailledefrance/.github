@@ -1,0 +1,81 @@
+# Règles d'architecture d'un dépôt Rust du jeu, par l'outil analyse
+# (labatailledefrance/analyse) : graphe d'appels et graphe ECS du dépôt (index SCIP de
+# rust-analyzer), vérifiés contre son analyse.toml hors de la dette acceptée
+# (analyse-dette.toml, qui ne peut que rétrécir). Échoue sur toute nouvelle infraction
+# (fonction trop longue, donnée écrite hors de son domaine, nouveau cycle entre modules,
+# doublon, cadence du tick en dur…) ; le rapport va dans le résumé du job. Appelé par la CI
+# de chaque dépôt Rust du jeu (épinglé par SHA).
+name: analyse
+
+on:
+  workflow_call:
+    inputs:
+      paquets:
+        description: Paquets Ubuntu à installer avant l'indexation, qui compile les scripts de build des dépendances (en-têtes de bibliothèques système, séparés par des espaces ; vide = aucun).
+        type: string
+        default: ""
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  # L'outil : un commit de labatailledefrance/analyse, compilé avec sa chaîne (rust-toolchain.toml
+  # de l'outil), puis gardé en cache.
+  ANALYSE_REVISION: a4f9570713fc144670d1f4e958b27e0fb1884a0a
+  ANALYSE_CHAINE: "1.100.1"
+
+jobs:
+  regles:
+    name: règles d'architecture
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Chaîne Rust (rust-toolchain.toml) et rust-analyzer
+        run: |
+          rustup toolchain install
+          rustup component add rust-analyzer
+          rustup show active-toolchain
+      - name: Paquets système
+        if: inputs.paquets != ''
+        env:
+          PAQUETS: ${{ inputs.paquets }}
+        run: |
+          # Noms de paquets Debian seulement : pas d'option ni de caractère du shell.
+          if ! [[ "$PAQUETS" =~ ^[a-z0-9][a-z0-9.+-]*(\ [a-z0-9][a-z0-9.+-]*)*$ ]]; then
+            echo "::error::paquets invalides : $PAQUETS"
+            exit 1
+          fi
+          sudo apt-get update -q
+          # Noms séparés par des espaces : découpage voulu.
+          # shellcheck disable=SC2086
+          sudo apt-get install -y -q --no-install-recommends $PAQUETS
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: analyse
+      - name: Outil analyse (en cache par commit)
+        id: outil
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/analyse
+          key: analyse-${{ env.ANALYSE_REVISION }}
+      - name: Compilation de l'outil
+        if: steps.outil.outputs.cache-hit != 'true'
+        run: |
+          rustup toolchain install "$ANALYSE_CHAINE" --profile minimal
+          cargo +"$ANALYSE_CHAINE" install --locked --root ~/.local/analyse \
+            --git https://github.com/labatailledefrance/analyse --rev "$ANALYSE_REVISION" analyse
+      - name: Règles d'architecture
+        run: |
+          ~/.local/analyse/bin/analyse --base "$RUNNER_TEMP/analyse/analyse.duckdb" \
+            regles . --sortie "$RUNNER_TEMP/regles.md"
+      - name: Rapport dans le résumé
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f "$RUNNER_TEMP/regles.md" ]; then
+            cat "$RUNNER_TEMP/regles.md" >> "$GITHUB_STEP_SUMMARY"
+          fi

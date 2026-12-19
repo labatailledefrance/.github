@@ -26,7 +26,8 @@ La branche `main` n'accepte que des **commits signés** (GPG, SSH ou S/MIME) et 
 
 1. Forkez le dépôt et créez une branche.
 2. Faites passer localement : `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, `cargo nextest run --locked` (ou `cargo test --locked`).
-3. Ouvrez une PR vers `main`. Toutes les vérifications de la CI doivent passer ; l'historique reste linéaire (rebase, pas de commit de fusion).
+3. Dans un dépôt Rust du jeu, faites la **revue d'analyse** de votre branche avec l'outil [analyse](https://github.com/labatailledefrance/analyse) : `analyse revue <dépôt>`. Elle mesure ce que vos changements touchent (fonctions longues, appels vers d'autres domaines, cycles, ressemblances, règles d'architecture) et pose les questions à se poser sur l'implémentation. Corrigez ce qui doit l'être, et résumez la revue dans la PR.
+4. Ouvrez une PR vers `main`. Toutes les vérifications de la CI doivent passer, dont les règles d'architecture (`analyse regles`) ; l'historique reste linéaire (rebase, pas de commit de fusion).
 
 ## Règles du code
 
@@ -34,6 +35,7 @@ La branche `main` n'accepte que des **commits signés** (GPG, SSH ou S/MIME) et 
 - **Pas de code `unsafe`** : les crates le refusent (`unsafe_code = "forbid"`). Une exception se justifie dans la PR et dans le code.
 - **Dépendances** : versions exactes (`=x.y.z`), dernière version publiée, sous une licence compatible AGPL (vérifié par `cargo deny`).
 - **Déterminisme** : la simulation donne le même résultat quel que soit le nombre de threads ; un calcul en tâche de fond rend son résultat à un tick fixé à son lancement.
+- **Architecture** : chaque dépôt fixe ses règles dans `analyse.toml` (longueur des fonctions et des fichiers, un domaine n'écrit que ses données, pas de cycle entre modules, pas de doublon, la cadence du tick jamais en dur : `TICKS_PER_SECOND`). Ce qui les enfreignait à leur arrivée est la dette d'`analyse-dette.toml`, qui ne peut que rétrécir : la CI refuse toute nouvelle infraction. Une exception légitime à un motif s'écrit dans le code : `// analyse: autorise <motif> : raison`.
 - **Systèmes** : le serveur tourne sous Linux ; le client et l'éditeur de scénario aussi sous Windows et macOS, où la CI passe clippy. Le code propre à un système passe par `cfg!(target_os = …)` (compilé partout, donc vérifié partout) plutôt que `#[cfg(…)]` quand c'est possible ; les chemins par `Path`, jamais en dur.
 
 ## Serveur : plugins et phases
