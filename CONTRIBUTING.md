@@ -62,7 +62,7 @@ Un mod est un **dossier autonome** : `mod.toml` (identifiant, version, dépendan
 
 ## Assets
 
-Aucun asset tiers (modèle, texture, son, police) n'est versionné. Pour en ajouter un, inscrivez-le au manifeste de `beta1-assets` (URL, empreinte, licence, auteur). Licences acceptées pour le mod `base` : CC0-1.0, CC-BY-3.0, CC-BY-4.0, CC-BY-NC-4.0, OFL-1.1 ; ODbL pour les monuments modélisés d'après OpenStreetMap ; tout autre modèle seulement avec l'autorisation de son auteur (`LicenseRef-autorisation-auteur`). Les autres mods déclarent leurs licences. Pas de modèles 3D générés par IA.
+Aucun asset tiers (modèle, texture, son, police) n'est versionné. Pour en ajouter un, inscrivez-le au manifeste de `beta1-assets` (URL, empreinte, licence, auteur). Licences acceptées pour le mod `base` : CC0-1.0, CC-BY-3.0, CC-BY-4.0, CC-BY-NC-4.0, OFL-1.1 ; ODbL pour les monuments modélisés d'après OpenStreetMap ; tout autre modèle seulement avec l'autorisation de son auteur (`LicenseRef-autorisation-auteur`). Les autres mods déclarent leurs licences. Les modèles 3D faits par IA sont acceptés, aux mêmes conditions de licence et de qualité que les autres ; dites-le dans la PR.
 
 ## Sécurité
 
