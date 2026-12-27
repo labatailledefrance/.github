@@ -1,0 +1,118 @@
+# Couverture d'un dépôt Rust du jeu, à la demande : ses essais, et une exécution de son binaire,
+# compilés avec les compteurs de LLVM, puis l'outil analyse (labatailledefrance/analyse) ramène les
+# passages aux fonctions du graphe d'appels. Le rapport (modules peu éprouvés, fonctions que rien
+# ne fait tourner, fonctions difficiles à lire à moitié passées) va dans le résumé du job, le relevé
+# LCOV dans un artefact. Trop lent pour chaque PR : rien n'en dépend.
+name: couverture
+
+on:
+  workflow_call:
+    inputs:
+      execution:
+        description: Arguments d'une exécution du binaire à mesurer après les essais (vide = aucune).
+        type: string
+        default: ""
+      paquets:
+        description: Paquets Ubuntu à installer avant la compilation (en-têtes de bibliothèques système, séparés par des espaces ; vide = aucun).
+        type: string
+        default: ""
+      donnees:
+        description: Archive (.tar.zst) de données d'essai, comme pour le workflow rust (vide = aucune).
+        type: string
+        default: ""
+      donnees-sha256:
+        description: SHA-256 de cette archive.
+        type: string
+        default: ""
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  # L'outil : même commit, même cache que le workflow analyse.
+  ANALYSE_REVISION: bbf500b67d02d17830dff2e9e3949c917ecb3ec0
+  ANALYSE_CHAINE: "1.100.1"
+
+jobs:
+  couverture:
+    name: couverture
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Chaîne Rust (rust-toolchain.toml), compteurs de LLVM et rust-analyzer
+        run: |
+          rustup toolchain install
+          rustup component add llvm-tools rust-analyzer
+          rustup show active-toolchain
+      - name: Paquets système
+        if: inputs.paquets != ''
+        env:
+          PAQUETS: ${{ inputs.paquets }}
+        run: |
+          # Noms de paquets Debian seulement : pas d'option ni de caractère du shell.
+          if ! [[ "$PAQUETS" =~ ^[a-z0-9][a-z0-9.+-]*(\ [a-z0-9][a-z0-9.+-]*)*$ ]]; then
+            echo "::error::paquets invalides : $PAQUETS"
+            exit 1
+          fi
+          sudo apt-get update -q
+          # Noms séparés par des espaces : découpage voulu.
+          # shellcheck disable=SC2086
+          sudo apt-get install -y -q --no-install-recommends $PAQUETS
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        with:
+          tool: cargo-nextest@0.9.151,cargo-llvm-cov@0.9.4
+      - name: Outil analyse (en cache par commit)
+        id: outil
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/analyse
+          key: analyse-${{ env.ANALYSE_REVISION }}
+      - name: Compilation de l'outil
+        if: steps.outil.outputs.cache-hit != 'true'
+        run: |
+          rustup toolchain install "$ANALYSE_CHAINE" --profile minimal
+          cargo +"$ANALYSE_CHAINE" install --locked --root ~/.local/analyse \
+            --git https://github.com/labatailledefrance/analyse --rev "$ANALYSE_REVISION" analyse
+      - name: Données d'essai
+        if: inputs.donnees != ''
+        env:
+          URL: ${{ inputs.donnees }}
+          SHA256: ${{ inputs.donnees-sha256 }}
+        run: |
+          if [[ "$URL" != https://github.com/labatailledefrance/*/releases/download/* ]]; then
+            echo "::error::pas une release de l'organisation : $URL"
+            exit 1
+          fi
+          curl --proto '=https' --retry 3 -fsSL -o "$RUNNER_TEMP/donnees.tar.zst" "$URL"
+          echo "$SHA256  $RUNNER_TEMP/donnees.tar.zst" | sha256sum --check
+          mkdir -p ../data/generated
+          tar --zstd -xf "$RUNNER_TEMP/donnees.tar.zst" -C ../data/generated
+      - name: Essais mesurés
+        # Un essai qui échoue ou qui dépasse son temps, sous les compteurs, ne prive pas du relevé.
+        run: cargo llvm-cov nextest --no-report --ignore-run-fail --workspace --locked --no-tests=pass
+      - name: Exécution mesurée
+        if: inputs.execution != ''
+        env:
+          EXECUTION: ${{ inputs.execution }}
+        run: |
+          read -ra arguments <<< "$EXECUTION"
+          cargo llvm-cov run --no-report --profile test --locked -- "${arguments[@]}"
+      - name: Rapport
+        run: |
+          cargo llvm-cov report --lcov --output-path "$RUNNER_TEMP/couverture.lcov"
+          ~/.local/analyse/bin/analyse --base "$RUNNER_TEMP/analyse/analyse.duckdb" \
+            couverture . "$RUNNER_TEMP/couverture.lcov" --nombre 80 --sortie "$RUNNER_TEMP/couverture.md"
+          cat "$RUNNER_TEMP/couverture.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: couverture
+          path: |
+            ${{ runner.temp }}/couverture.lcov
+            ${{ runner.temp }}/couverture.md
+          retention-days: 30
