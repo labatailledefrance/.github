@@ -17,11 +17,11 @@ on:
         type: string
         default: ""
       donnees:
-        description: Archive (.tar.zst) de données d'essai, comme pour le workflow rust (vide = aucune).
+        description: Archives (.tar.zst) de données d'essai, comme pour le workflow rust (vide = aucune).
         type: string
         default: ""
       donnees-sha256:
-        description: SHA-256 de cette archive.
+        description: SHA-256 de ces archives, un par ligne, dans le même ordre.
         type: string
         default: ""
 
@@ -82,17 +82,25 @@ jobs:
       - name: Données d'essai
         if: inputs.donnees != ''
         env:
-          URL: ${{ inputs.donnees }}
+          URLS: ${{ inputs.donnees }}
           SHA256: ${{ inputs.donnees-sha256 }}
         run: |
-          if [[ "$URL" != https://github.com/labatailledefrance/*/releases/download/* ]]; then
-            echo "::error::pas une release de l'organisation : $URL"
+          mapfile -t urls < <(grep . <<< "$URLS")
+          mapfile -t sommes < <(grep . <<< "$SHA256")
+          if [ "${#urls[@]}" != "${#sommes[@]}" ]; then
+            echo "::error::${#urls[@]} archives, mais ${#sommes[@]} SHA-256"
             exit 1
           fi
-          curl --proto '=https' --retry 3 -fsSL -o "$RUNNER_TEMP/donnees.tar.zst" "$URL"
-          echo "$SHA256  $RUNNER_TEMP/donnees.tar.zst" | sha256sum --check
           mkdir -p ../data/generated
-          tar --zstd -xf "$RUNNER_TEMP/donnees.tar.zst" -C ../data/generated
+          for i in "${!urls[@]}"; do
+            if [[ "${urls[i]}" != https://github.com/labatailledefrance/*/releases/download/* ]]; then
+              echo "::error::pas une release de l'organisation : ${urls[i]}"
+              exit 1
+            fi
+            curl --proto '=https' --retry 3 -fsSL -o "$RUNNER_TEMP/donnees.tar.zst" "${urls[i]}"
+            echo "${sommes[i]}  $RUNNER_TEMP/donnees.tar.zst" | sha256sum --check
+            tar --zstd -xf "$RUNNER_TEMP/donnees.tar.zst" -C ../data/generated
+          done
       - name: Essais mesurés
         # Un essai qui échoue ou qui dépasse son temps, sous les compteurs, ne prive pas du relevé.
         run: cargo llvm-cov nextest --no-report --ignore-run-fail --workspace --locked --no-tests=pass
