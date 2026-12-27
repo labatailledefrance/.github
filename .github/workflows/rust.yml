@@ -12,7 +12,7 @@ on:
   workflow_call:
     inputs:
       determinism:
-        description: Commande du test de déterminisme (vide = pas de test).
+        description: Commande du test de déterminisme (vide = pas de test). Avec `repartis`, les fichiers qu'elle laisse dans mesures/ sont gardés dans l'artefact « mesures ».
         type: string
         default: ""
       paquets:
@@ -28,7 +28,7 @@ on:
         type: boolean
         default: false
       donnees:
-        description: Archive (.tar.zst) de données d'essai, une release de l'organisation, extraite dans ../data/generated, où les essais la cherchent (vide = aucune).
+        description: Archive (.tar.zst) de données d'essai, une release de l'organisation, extraite dans ../data/generated, où les essais et la commande de déterminisme la cherchent (vide = aucune).
         type: string
         default: ""
       donnees-sha256:
@@ -82,8 +82,9 @@ jobs:
         run: cargo fmt --all --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - name: Données d'essai
-        if: inputs.donnees != '' && !inputs.repartis
+      - &donnees
+        name: Données d'essai
+        if: inputs.donnees != ''
         env:
           URL: ${{ inputs.donnees }}
           SHA256: ${{ inputs.donnees-sha256 }}
@@ -148,20 +149,7 @@ jobs:
         with:
           name: essais
           path: ${{ runner.temp }}
-      - name: Données d'essai
-        if: inputs.donnees != ''
-        env:
-          URL: ${{ inputs.donnees }}
-          SHA256: ${{ inputs.donnees-sha256 }}
-        run: |
-          if [[ "$URL" != https://github.com/labatailledefrance/*/releases/download/* ]]; then
-            echo "::error::pas une release de l'organisation : $URL"
-            exit 1
-          fi
-          curl --proto '=https' --retry 3 -fsSL -o "$RUNNER_TEMP/donnees.tar.zst" "$URL"
-          echo "$SHA256  $RUNNER_TEMP/donnees.tar.zst" | sha256sum --check
-          mkdir -p ../data/generated
-          tar --zstd -xf "$RUNNER_TEMP/donnees.tar.zst" -C ../data/generated
+      - *donnees
       - name: Tests
         env:
           # Un essai qui veut ces données échoue si elles manquent, au lieu de se sauter.
@@ -185,10 +173,18 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.event_name != 'pull_request' }}
+      - *donnees
       - name: Déterminisme
         env:
           COMMAND: ${{ inputs.determinism }}
         run: bash -euo pipefail -c "$COMMAND"
+      # Chiffres d'un banc d'essai, par exemple : la CI de l'appelant les reprend.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mesures
+          path: mesures/
+          retention-days: 90
+          if-no-files-found: ignore
 
   # Le contrôle exigé. Il passe même quand une machine a échoué, pour échouer à son tour :
   # sauté, GitHub le compterait comme réussi.
