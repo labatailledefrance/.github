@@ -1,5 +1,6 @@
-# Vérifie les charts Helm d'un dossier ; sur main et les tags, les publie en OCI
-# sur ghcr.io et les signe (cosign sans clé).
+# Vérifie les charts Helm d'un dossier ; sur main et les tags, publie en OCI sur ghcr.io et signe
+# (cosign sans clé) ceux dont la version est nouvelle. Une version publiée ne change plus : un chart
+# modifié sous la même version est refusé, dès la PR.
 name: chart
 
 on:
@@ -54,6 +55,28 @@ jobs:
           docker run --rm -v "$PWD/rendered:/rendered:ro" \
             stackrox/kube-linter@sha256:f2bfce7879206d32f69ab6572c376f916643f54ca291ac38cf7d01ef591ff3f9 \
             lint /rendered
+      - name: Versions déjà publiées
+        run: |
+          mkdir -p publies packages
+          for c in "$CHARTS_DIR"/*/; do
+            n=$(basename "$c")
+            helm package "$c" -d packages
+            v=$(helm show chart "$c" | awk '/^version:/{print $2}')
+            if ! helm pull "oci://$OCI_REPO/$n" --version "$v" --untar --untardir publies 2> erreur; then
+              # Seule une version absente du registre est nouvelle : une panne n'en est pas une.
+              if ! grep -q "not found" erreur; then cat erreur; exit 1; fi
+              echo "$n $v : nouvelle version"
+              continue
+            fi
+            mkdir -p "emballes/$n"
+            tar -xf "packages/$n-$v.tgz" -C "emballes/$n"
+            if ! diff -r "publies/$n" "emballes/$n/$n"; then
+              echo "::error::$n $v est déjà publié et ce chart en diffère : changer sa version"
+              exit 1
+            fi
+            echo "$n $v : déjà publié, sans changement"
+            rm "packages/$n-$v.tgz"
+          done
       - name: Connexion à ghcr.io
         if: inputs.publish
         env:
@@ -71,8 +94,7 @@ jobs:
           ACTOR: ${{ github.actor }}
         run: |
           echo "$TOKEN" | cosign login ghcr.io --username "$ACTOR" --password-stdin
-          mkdir -p packages
-          for c in "$CHARTS_DIR"/*/; do helm package "$c" -d packages; done
+          shopt -s nullglob
           for p in packages/*.tgz; do
             out=$(helm push "$p" "oci://$OCI_REPO" 2>&1); echo "$out"
             ref=$(echo "$out" | awk '/^Pushed:/{print $2}')
