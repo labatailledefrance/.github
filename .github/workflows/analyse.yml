@@ -3,8 +3,9 @@
 # rust-analyzer), vérifiés contre son analyse.toml hors de la dette acceptée
 # (analyse-dette.toml, qui ne peut que rétrécir). Échoue sur toute nouvelle infraction
 # (fonction trop longue, donnée écrite hors de son domaine, nouveau cycle entre modules,
-# doublon, cadence du tick en dur…) ; le rapport va dans le résumé du job. Appelé par la CI
-# de chaque dépôt Rust du jeu (épinglé par SHA).
+# doublon, cadence du tick en dur…) ; le rapport va dans le résumé du job. Sur une PR, le job
+# fait aussi la revue de la branche (ce qu'elle touche, mesuré), dans son journal et son résumé.
+# Appelé par la CI de chaque dépôt Rust du jeu (épinglé par SHA).
 name: analyse
 
 on:
@@ -35,6 +36,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # La revue compare la branche à celle qu'elle rejoint, et compte les PR passées sur chaque fichier.
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
       - name: Chaîne Rust (rust-toolchain.toml) et rust-analyzer
         run: |
           rustup toolchain install
@@ -78,4 +81,15 @@ jobs:
         run: |
           if [ -f "$RUNNER_TEMP/regles.md" ]; then
             cat "$RUNNER_TEMP/regles.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      # Le même relevé sert : rien n'est indexé une seconde fois. Une infraction a déjà fait échouer le job.
+      - name: Revue de la branche
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          ~/.local/analyse/bin/analyse --base "$RUNNER_TEMP/analyse/analyse.duckdb" \
+            revue . --depuis "origin/$BASE" --sortie "$RUNNER_TEMP/revue.md" || true
+          if [ -f "$RUNNER_TEMP/revue.md" ]; then
+            tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/revue.md"
           fi

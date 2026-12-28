@@ -26,7 +26,7 @@ La branche `main` n'accepte que des **commits signés** (GPG, SSH ou S/MIME) et 
 
 1. Forkez le dépôt et créez une branche.
 2. Faites passer localement : `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, `cargo nextest run --locked` (ou `cargo test --locked`).
-3. Dans un dépôt Rust du jeu, faites la **revue d'analyse** de votre branche avec l'outil [analyse](https://github.com/labatailledefrance/analyse) : `analyse revue <dépôt>`. Elle mesure ce que vos changements touchent (fonctions longues, appels vers d'autres domaines, cycles, ressemblances, règles d'architecture) et pose les questions à se poser sur l'implémentation. Corrigez ce qui doit l'être, et résumez la revue dans la PR.
+3. Dans un dépôt Rust du jeu, faites la **revue d'analyse** de votre branche avec l'outil [analyse](https://github.com/labatailledefrance/analyse) : `analyse revue <dépôt>`. Elle mesure ce que vos changements touchent (fonctions longues, appels vers d'autres domaines, cycles, ressemblances, règles d'architecture) et pose les questions à se poser sur l'implémentation. Corrigez ce qui doit l'être, et résumez la revue dans la PR. La CI la fait aussi sur chaque PR : elle est dans le résumé du job « règles d'architecture ».
 4. Ouvrez une PR vers `main`. Toutes les vérifications de la CI doivent passer, dont les règles d'architecture (`analyse regles`) ; l'historique reste linéaire (rebase, pas de commit de fusion).
 
 ## Règles du code
