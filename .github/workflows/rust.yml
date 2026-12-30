@@ -1,6 +1,6 @@
 # Contrôles Rust communs : format, lints, tests, licences et vulnérabilités des
-# dépendances, sous Linux ; lints aussi sous Windows et macOS pour le code
-# distribué sur ces systèmes (`plateformes`). Appelé par la CI de chaque dépôt
+# dépendances, sous Linux ; lints aussi sous Windows pour le code
+# distribué sur ce système (`plateformes`). Appelé par la CI de chaque dépôt
 # Rust (épinglé par SHA).
 #
 # Essais longs (`repartis`) : une machine compile, quatre se partagent les essais, une
@@ -20,7 +20,7 @@ on:
         type: string
         default: ""
       plateformes:
-        description: Lints (clippy) aussi sous Windows x86_64 et macOS Apple Silicon, où le binaire est distribué (workflow binaire).
+        description: Lints (clippy) aussi sous Windows x86_64, où le binaire est distribué (workflow binaire).
         type: boolean
         default: false
       repartis:
@@ -222,7 +222,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [windows-2025, macos-15]
+        runner: [windows-2025]
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read

@@ -36,7 +36,7 @@ La branche `main` n'accepte que des **commits signés** (GPG, SSH ou S/MIME) et 
 - **Dépendances** : versions exactes (`=x.y.z`), dernière version publiée, sous une licence compatible AGPL (vérifié par `cargo deny`).
 - **Déterminisme** : la simulation donne le même résultat quel que soit le nombre de threads ; un calcul en tâche de fond rend son résultat à un tick fixé à son lancement.
 - **Architecture** : chaque dépôt fixe ses règles dans `analyse.toml` (longueur des fonctions et des fichiers, un domaine n'écrit que ses données, pas de cycle entre modules, pas de doublon, la cadence du tick jamais en dur : `TICKS_PER_SECOND`). Ce qui les enfreignait à leur arrivée est la dette d'`analyse-dette.toml`, qui ne peut que rétrécir : la CI refuse toute nouvelle infraction. Une exception légitime à un motif s'écrit dans le code : `// analyse: autorise <motif> : raison`.
-- **Systèmes** : le serveur tourne sous Linux ; le client et l'éditeur de scénario aussi sous Windows et macOS, où la CI passe clippy. Le code propre à un système passe par `cfg!(target_os = …)` (compilé partout, donc vérifié partout) plutôt que `#[cfg(…)]` quand c'est possible ; les chemins par `Path`, jamais en dur.
+- **Systèmes** : le serveur tourne sous Linux ; le client et l'éditeur de scénario aussi sous Windows, où la CI passe clippy. Le code propre à un système passe par `cfg!(target_os = …)` (compilé partout, donc vérifié partout) plutôt que `#[cfg(…)]` quand c'est possible ; les chemins par `Path`, jamais en dur.
 
 ## Serveur : plugins et phases
 
