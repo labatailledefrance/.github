@@ -23,7 +23,7 @@ env:
   CARGO_INCREMENTAL: "0"
   # L'outil : un commit de labatailledefrance/analyse, compilé avec sa chaîne (rust-toolchain.toml
   # de l'outil), puis gardé en cache.
-  ANALYSE_REVISION: bbf500b67d02d17830dff2e9e3949c917ecb3ec0
+  ANALYSE_REVISION: 98ccbdaa940482c2bf2afd5d062e7abeb9705d4b
   ANALYSE_CHAINE: "1.100.1"
 
 jobs:
